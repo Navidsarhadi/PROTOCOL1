@@ -108,7 +108,7 @@ func _create_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	player.position = Vector3(0, 0.1, 9)
 	add_child(player)
-	player.attack_requested.connect(_on_player_attack)
+	player.distraction_requested.connect(_on_player_distraction)
 	player.health_changed.connect(_on_player_health_changed)
 
 func _create_guards() -> void:
@@ -118,26 +118,12 @@ func _create_guards() -> void:
 		guard.position = position
 		guard.player = player
 		add_child(guard)
-		guard.defeated.connect(_on_guard_defeated)
 		guards.append(guard)
 
-func _on_player_attack() -> void:
-	var forward := -player.global_basis.z
-	var target: GuardEnemy = null
-	var best_distance := 2.8
+func _on_player_distraction() -> void:
 	for guard in guards:
-		if not is_instance_valid(guard):
-			continue
-		var offset := guard.global_position - player.global_position
-		var distance := offset.length()
-		if distance < best_distance and forward.dot(offset.normalized()) > 0.15:
-			best_distance = distance
-			target = guard
-	if target != null:
-		target.take_damage(25.0)
-
-func _on_guard_defeated() -> void:
-	guards = guards.filter(func(g): return is_instance_valid(g))
+		if is_instance_valid(guard):
+			guard.investigate(player.global_position)
 
 func _on_player_health_changed(current: float, maximum: float) -> void:
 	if health_label != null:
@@ -169,7 +155,7 @@ func _create_mobile_hud() -> void:
 	_make_hold_button(layer, "←", "move_left", Vector2(0, -148), false)
 	_make_hold_button(layer, "↓", "move_back", Vector2(38, -148), false)
 	_make_hold_button(layer, "→", "move_right", Vector2(76, -148), false)
-	_make_hold_button(layer, "حمله", "attack", Vector2(-190, -150), true)
+	_make_hold_button(layer, "حواس‌پرتی", "attack", Vector2(-190, -150), true)
 	var camera_button := _make_button(layer, "دوربین", Vector2(-104, -230), true)
 	camera_button.pressed.connect(player.toggle_camera)
 	var interact_button := _make_button(layer, "تعامل", Vector2(-104, -82), true)
