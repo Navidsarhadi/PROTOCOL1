@@ -6,7 +6,7 @@ var player: CharacterBody3D
 var hud_label: Label
 var mission_label: Label
 var mentor_position := Vector3(0, 0, -11)
-var letter_position := Vector3(17, 0, -24)
+var letter_position := Vector3(27, 0, -38)
 var mission_stage := 0
 var interactables: Array[Node3D] = []
 
