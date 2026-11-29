@@ -9,7 +9,7 @@ signal defeated
 @export var max_health: float = 45.0
 
 var health: float
-var player: CharacterBody3D
+var player: PlayerCharacter
 var attack_timer := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var alive := true
