@@ -62,9 +62,13 @@ jobs:
         run: Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
 
       - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug "Android" build/PROTOCOL_ZERO-debug.apk
+          Godot_v4.3-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/PROTOCOL_ZERO-debug.apk
           test -s build/PROTOCOL_ZERO-debug.apk
 
       - name: Upload APK
