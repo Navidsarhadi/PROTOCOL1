@@ -1,4 +1,5 @@
 extends CharacterBody3D
+class_name PlayerCharacter
 
 signal attack_requested
 signal health_changed(current: float, maximum: float)
