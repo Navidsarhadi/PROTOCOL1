@@ -1,14 +1,17 @@
 extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
+const ENEMY_SCENE = preload("res://scenes/enemy.tscn")
 
 var player: CharacterBody3D
 var hud_label: Label
 var mission_label: Label
+var health_label: Label
 var mentor_position := Vector3(0, 0, -11)
-var letter_position := Vector3(27, 0, -38)
+var letter_position := Vector3(12, 0, -27)
 var mission_stage := 0
 var interactables: Array[Node3D] = []
+var guards: Array[CharacterBody3D] = []
 
 func _ready() -> void:
 	_setup_environment()
@@ -16,6 +19,7 @@ func _ready() -> void:
 	_create_mentor()
 	_create_letter()
 	_create_player()
+	_create_guards()
 	_create_mobile_hud()
 	_update_mission_text()
 
@@ -55,8 +59,6 @@ func _build_city() -> void:
 	_add_box("SouthWall", Vector3(0, 2.2, 48), Vector3(100, 4.4, 2), Color(0.57, 0.40, 0.28), true)
 	_add_box("EastWall", Vector3(49, 2.2, 0), Vector3(2, 4.4, 96), Color(0.57, 0.40, 0.28), true)
 	_add_box("WestWall", Vector3(-49, 2.2, 0), Vector3(2, 4.4, 96), Color(0.57, 0.40, 0.28), true)
-
-	# Compact procedural Herat-inspired quarter: mud-brick homes, courtyards and towers.
 	var positions := [
 		Vector3(-15, 0, -18), Vector3(15, 0, -18), Vector3(-20, 0, 2),
 		Vector3(19, 0, 5), Vector3(-14, 0, 22), Vector3(16, 0, 26),
@@ -70,15 +72,11 @@ func _build_city() -> void:
 		_add_box("MudBrickHouse_%02d" % i, p + Vector3(0, 2.0, 0), Vector3(width, 4.0, depth), Color(0.62, 0.47, 0.34), true)
 		_add_box("Roof_%02d" % i, p + Vector3(0, 4.12, 0), Vector3(width + 0.35, 0.25, depth + 0.35), Color(0.42, 0.32, 0.25), false)
 		_add_box("Door_%02d" % i, p + Vector3(0, 0.95, depth * 0.5 + 0.03), Vector3(1.25, 1.9, 0.12), Color(0.22, 0.14, 0.09), false)
-
-	# Citadel-inspired landmark.
 	_add_box("CitadelBase", Vector3(0, 2.0, -39), Vector3(23, 4, 10), Color(0.50, 0.35, 0.25), true)
 	for x in [-10.0, 10.0]:
 		for z in [-43.0, -35.0]:
 			_add_cylinder("CitadelTower", Vector3(x, 4.0, z), 2.0, 8.0, Color(0.57, 0.39, 0.27), true)
 	_add_box("CitadelRoof", Vector3(0, 4.25, -39), Vector3(20, 0.5, 8), Color(0.37, 0.28, 0.22), false)
-
-	# Decorative trees and market awnings.
 	for i in range(8):
 		var x := -28.0 + float(i) * 8.0
 		_add_cylinder("TreeTrunk", Vector3(x, 1.1, 10), 0.28, 2.2, Color(0.28, 0.18, 0.11), false)
@@ -110,13 +108,47 @@ func _create_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	player.position = Vector3(0, 0.1, 9)
 	add_child(player)
+	player.attack_requested.connect(_on_player_attack)
+	player.health_changed.connect(_on_player_health_changed)
+
+func _create_guards() -> void:
+	var positions := [Vector3(-13, 0.1, -3), Vector3(22, 0.1, -14), Vector3(-27, 0.1, 27)]
+	for position in positions:
+		var guard := ENEMY_SCENE.instantiate() as CharacterBody3D
+		guard.position = position
+		guard.player = player
+		add_child(guard)
+		guard.defeated.connect(_on_guard_defeated)
+		guards.append(guard)
+
+func _on_player_attack() -> void:
+	var forward := -player.global_basis.z
+	var target: CharacterBody3D = null
+	var best_distance := 2.8
+	for guard in guards:
+		if not is_instance_valid(guard):
+			continue
+		var offset := guard.global_position - player.global_position
+		var distance := offset.length()
+		if distance < best_distance and forward.dot(offset.normalized()) > 0.15:
+			best_distance = distance
+			target = guard
+	if target != null:
+		target.take_damage(25.0)
+
+func _on_guard_defeated() -> void:
+	guards = guards.filter(func(g): return is_instance_valid(g))
+
+func _on_player_health_changed(current: float, maximum: float) -> void:
+	if health_label != null:
+		health_label.text = "سلامتی: %d / %d" % [int(current), int(maximum)]
 
 func _create_mobile_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 16)
-	panel.size = Vector2(520, 104)
+	panel.size = Vector2(520, 126)
 	layer.add_child(panel)
 	var labels := VBoxContainer.new()
 	panel.add_child(labels)
@@ -128,7 +160,11 @@ func _create_mobile_hud() -> void:
 	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_label.add_theme_font_size_override("font_size", 17)
 	labels.add_child(mission_label)
-
+	health_label = Label.new()
+	health_label.add_theme_font_size_override("font_size", 17)
+	labels.add_child(health_label)
+	if player != null:
+		health_label.text = "سلامتی: %d / %d" % [int(player.health), int(player.max_health)]
 	_make_hold_button(layer, "↑", "move_forward", Vector2(38, -208), false)
 	_make_hold_button(layer, "←", "move_left", Vector2(0, -148), false)
 	_make_hold_button(layer, "↓", "move_back", Vector2(38, -148), false)
