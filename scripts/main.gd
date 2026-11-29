@@ -170,6 +170,8 @@ func _create_mobile_hud() -> void:
 	_make_hold_button(layer, "↓", "move_back", Vector2(38, -148), false)
 	_make_hold_button(layer, "→", "move_right", Vector2(76, -148), false)
 	_make_hold_button(layer, "حمله", "attack", Vector2(-190, -150), true)
+	var camera_button := _make_button(layer, "دوربین", Vector2(-104, -230), true)
+	camera_button.pressed.connect(player.toggle_camera)
 	var interact_button := _make_button(layer, "تعامل", Vector2(-104, -82), true)
 	interact_button.pressed.connect(_try_interact)
 
