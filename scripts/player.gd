@@ -1,15 +1,25 @@
 extends CharacterBody3D
 
+signal attack_requested
+signal health_changed(current: float, maximum: float)
+
 @export var move_speed: float = 5.0
 @export var acceleration: float = 18.0
 @export var rotation_speed: float = 10.0
+@export var max_health: float = 100.0
 
+var health: float
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var attack_cooldown := 0.0
+var damage_flash := 0.0
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var body_mesh: MeshInstance3D = $BodyMesh
+
+func _ready() -> void:
+	health = max_health
+	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -34,15 +44,34 @@ func _physics_process(delta: float) -> void:
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, rotation_speed * delta)
 
-	if Input.is_action_just_pressed("attack") and attack_cooldown <= 0.0:
-		attack_cooldown = 0.45
-		body_mesh.scale = Vector3(1.12, 0.94, 1.12)
+	if Input.is_action_just_pressed("attack"):
+		_attack()
 	if attack_cooldown > 0.0:
 		attack_cooldown -= delta
-		if attack_cooldown <= 0.0:
+	if damage_flash > 0.0:
+		damage_flash -= delta
+		if damage_flash <= 0.0:
 			body_mesh.scale = Vector3.ONE
 
 	move_and_slide()
+
+func _attack() -> void:
+	if attack_cooldown > 0.0:
+		return
+	attack_cooldown = 0.55
+	body_mesh.scale = Vector3(1.12, 0.94, 1.12)
+	attack_requested.emit()
+
+func take_damage(amount: float) -> void:
+	health = maxf(0.0, health - amount)
+	damage_flash = 0.18
+	body_mesh.scale = Vector3(0.88, 1.12, 0.88)
+	health_changed.emit(health, max_health)
+	if health <= 0.0:
+		health = max_health
+		global_position = Vector3(0, 0.1, 9)
+		velocity = Vector3.ZERO
+		health_changed.emit(health, max_health)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
