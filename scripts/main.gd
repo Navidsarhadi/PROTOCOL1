@@ -19,6 +19,10 @@ func _ready() -> void:
 	_create_mobile_hud()
 	_update_mission_text()
 
+func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("interact"):
+		_try_interact()
+
 func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
