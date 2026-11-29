@@ -3,7 +3,7 @@ extends Node3D
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
 const ENEMY_SCENE = preload("res://scenes/enemy.tscn")
 
-var player: CharacterBody3D
+var player: PlayerCharacter
 var hud_label: Label
 var mission_label: Label
 var health_label: Label
@@ -11,7 +11,7 @@ var mentor_position := Vector3(0, 0, -11)
 var letter_position := Vector3(12, 0, -27)
 var mission_stage := 0
 var interactables: Array[Node3D] = []
-var guards: Array[CharacterBody3D] = []
+var guards: Array[GuardEnemy] = []
 
 func _ready() -> void:
 	_setup_environment()
@@ -114,7 +114,7 @@ func _create_player() -> void:
 func _create_guards() -> void:
 	var positions := [Vector3(-13, 0.1, -3), Vector3(22, 0.1, -14), Vector3(-27, 0.1, 27)]
 	for position in positions:
-		var guard := ENEMY_SCENE.instantiate() as CharacterBody3D
+		var guard := ENEMY_SCENE.instantiate() as GuardEnemy
 		guard.position = position
 		guard.player = player
 		add_child(guard)
@@ -123,7 +123,7 @@ func _create_guards() -> void:
 
 func _on_player_attack() -> void:
 	var forward := -player.global_basis.z
-	var target: CharacterBody3D = null
+	var target: GuardEnemy = null
 	var best_distance := 2.8
 	for guard in guards:
 		if not is_instance_valid(guard):
