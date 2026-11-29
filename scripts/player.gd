@@ -1,7 +1,7 @@
 extends CharacterBody3D
 class_name PlayerCharacter
 
-signal attack_requested
+signal distraction_requested
 signal health_changed(current: float, maximum: float)
 
 @export var move_speed: float = 5.0
@@ -12,7 +12,6 @@ signal health_changed(current: float, maximum: float)
 var health: float
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var attack_cooldown := 0.0
-var damage_flash := 0.0
 var first_person := false
 
 @onready var camera_pivot: Node3D = $CameraPivot
@@ -47,40 +46,25 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, target_angle, rotation_speed * delta)
 
 	if Input.is_action_just_pressed("attack"):
-		_attack()
+		_create_distraction()
 	if Input.is_action_just_pressed("camera_toggle"):
 		toggle_camera()
 	if attack_cooldown > 0.0:
 		attack_cooldown -= delta
-	if damage_flash > 0.0:
-		damage_flash -= delta
-		if damage_flash <= 0.0:
-			body_mesh.scale = Vector3.ONE
 
 	move_and_slide()
 
-func _attack() -> void:
+func _create_distraction() -> void:
 	if attack_cooldown > 0.0:
 		return
 	attack_cooldown = 0.55
 	body_mesh.scale = Vector3(1.12, 0.94, 1.12)
-	attack_requested.emit()
+	distraction_requested.emit()
 
 func toggle_camera() -> void:
 	first_person = not first_person
 	$CameraPivot/SpringArm3D.spring_length = 0.05 if first_person else 4.8
 	body_mesh.visible = not first_person
-
-func take_damage(amount: float) -> void:
-	health = maxf(0.0, health - amount)
-	damage_flash = 0.18
-	body_mesh.scale = Vector3(0.88, 1.12, 0.88)
-	health_changed.emit(health, max_health)
-	if health <= 0.0:
-		health = max_health
-		global_position = Vector3(0, 0.1, 9)
-		velocity = Vector3.ZERO
-		health_changed.emit(health, max_health)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
