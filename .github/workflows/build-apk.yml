@@ -45,7 +45,7 @@ jobs:
           if broken in source:
               source = source.replace(broken, "val keystoreProps = Properties()", 1)
           if "import java.util.Properties" not in source:
-              source = "import java.util.Properties\\n" + source
+              source = "import java.util.Properties" + chr(10) + source
           path.write_text(source, encoding="utf-8")
           PY
           grep -n -E 'import java.util.Properties|keystoreProps' app/build.gradle.kts
