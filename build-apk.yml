@@ -1,0 +1,121 @@
+# SARHADI: SHADOW LINE — Creator: Navid Ahmad Sarhadi
+# ساخت APK روی سرورهای GitHub. بدون نصب چیزی روی کامپیوتر یا گوشی.
+#
+# دو شکل استفاده:
+#   ۱) کل پروژه در مخزن باشد (فایل settings.gradle.kts در ریشه).
+#   ۲) فقط فایل zip پروژه (مثلاً SarhadiShadowLine_Phase4.zip) در ریشه مخزن باشد؛ گردش‌کار خودش آن را باز می‌کند.
+#
+# اجرا: تب Actions ← Build APK ← Run workflow. پس از چند دقیقه APK در بخش Releases مخزن
+# (و هم‌زمان در Artifacts همین اجرا) است. این گردش‌کار هنوز روی GitHub اجرا نشده است.
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write   # برای ساخت Release و پیوست‌کردن APK
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate project
+        id: proj
+        shell: bash
+        run: |
+          if [ -f settings.gradle.kts ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            zipfile=$(ls ./*.zip 2>/dev/null | head -n1 || true)
+            if [ -z "$zipfile" ]; then
+              echo "No settings.gradle.kts and no .zip file in the repository root." >&2
+              exit 1
+            fi
+            mkdir -p /tmp/src
+            unzip -q "$zipfile" -d /tmp/src
+            settings=$(find /tmp/src -name settings.gradle.kts | head -n1)
+            if [ -z "$settings" ]; then
+              echo "The zip does not contain settings.gradle.kts." >&2
+              exit 1
+            fi
+            echo "dir=$(dirname "$settings")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK packages
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Collect APK
+        id: apk
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" dist/SarhadiShadowLine-debug.apk
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarhadiShadowLine-debug-apk
+          path: dist/SarhadiShadowLine-debug.apk
+
+      - name: Publish as Release (direct download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="apk-${{ github.run_number }}"
+          gh release create "$tag" dist/SarhadiShadowLine-debug.apk \
+            --title "SARHADI: SHADOW LINE — APK #${{ github.run_number }}" \
+            --notes "Debug APK built by GitHub Actions. Creator: Navid Ahmad Sarhadi."
+
+  core-tests:
+    # اختیاری: تست‌های هسته. شکست آن جلوی APK را نمی‌گیرد.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        id: proj
+        shell: bash
+        run: |
+          if [ -f settings.gradle.kts ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            zipfile=$(ls ./*.zip 2>/dev/null | head -n1 || true)
+            [ -n "$zipfile" ] || { echo "no project found" >&2; exit 1; }
+            mkdir -p /tmp/src && unzip -q "$zipfile" -d /tmp/src
+            echo "dir=$(dirname "$(find /tmp/src -name settings.gradle.kts | head -n1)")" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run core tests
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test --stacktrace
