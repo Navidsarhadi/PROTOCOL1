@@ -33,6 +33,15 @@ jobs:
             fi
             echo "dir=$(dirname "$settings")" >> "$GITHUB_OUTPUT"
           fi
+      - name: Patch Kotlin DSL Properties import
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          build_file="app/build.gradle.kts"
+          if grep -q 'java.util.Properties()' "$build_file"; then
+            sed -i '1i import java.util.Properties' "$build_file"
+            sed -i 's/java\\.util\\.Properties()/Properties()/g' "$build_file"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
