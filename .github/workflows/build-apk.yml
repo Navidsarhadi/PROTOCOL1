@@ -9,7 +9,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Locate project
@@ -33,15 +33,22 @@ jobs:
             fi
             echo "dir=$(dirname "$settings")" >> "$GITHUB_OUTPUT"
           fi
-      - name: Patch Kotlin DSL Properties import
+      - name: Fix Kotlin DSL Properties import
         working-directory: ${{ steps.proj.outputs.dir }}
         shell: bash
         run: |
-          build_file="app/build.gradle.kts"
-          if grep -q 'java.util.Properties()' "$build_file"; then
-            sed -i '1i import java.util.Properties' "$build_file"
-            sed -i 's/java\\.util\\.Properties()/Properties()/g' "$build_file"
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("app/build.gradle.kts")
+          source = path.read_text(encoding="utf-8")
+          broken = "val keystoreProps = java.util.Properties()"
+          if broken in source:
+              source = source.replace(broken, "val keystoreProps = Properties()", 1)
+          if "import java.util.Properties" not in source:
+              source = "import java.util.Properties\\n" + source
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -n -E 'import java.util.Properties|keystoreProps' app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,26 +57,28 @@ jobs:
         shell: bash
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+      - name: Run core tests and build debug APK
         working-directory: ${{ steps.proj.outputs.dir }}
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :core:test :app:assembleDebug --stacktrace
       - name: Collect APK
         shell: bash
         run: |
           mkdir -p dist
           cp "${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" dist/SarhadiShadowLine-debug.apk
+          test -s dist/SarhadiShadowLine-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SarhadiShadowLine-debug-apk
           path: dist/SarhadiShadowLine-debug.apk
+          if-no-files-found: error
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="shadowline-apk-${{ github.run_number }}"
-          gh release create "$tag" dist/SarhadiShadowLine-debug.apk --title "SARHADI: SHADOW LINE APK #${{ github.run_number }}" --notes "Debug APK built by GitHub Actions."
+          gh release create "$tag" dist/SarhadiShadowLine-debug.apk --title "SARHADI: SHADOW LINE APK #${{ github.run_number }}" --notes "Debug APK built from SarhadiShadowLine_Phase4_fixed.zip by GitHub Actions."
