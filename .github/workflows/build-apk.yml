@@ -1,0 +1,66 @@
+# SARHADI: SHADOW LINE — Creator: Navid Ahmad Sarhadi
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        id: proj
+        shell: bash
+        run: |
+          if [ -f settings.gradle.kts ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            zipfile=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n1)
+            if [ -z "$zipfile" ]; then
+              echo "No project ZIP in repository root." >&2
+              exit 1
+            fi
+            mkdir -p /tmp/src
+            unzip -q "$zipfile" -d /tmp/src
+            settings=$(find /tmp/src -name settings.gradle.kts | head -n1)
+            if [ -z "$settings" ]; then
+              echo "ZIP does not contain settings.gradle.kts." >&2
+              exit 1
+            fi
+            echo "dir=$(dirname "$settings")" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --stacktrace
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" dist/SarhadiShadowLine-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarhadiShadowLine-debug-apk
+          path: dist/SarhadiShadowLine-debug.apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="shadowline-apk-${{ github.run_number }}"
+          gh release create "$tag" dist/SarhadiShadowLine-debug.apk --title "SARHADI: SHADOW LINE APK #${{ github.run_number }}" --notes "Debug APK built by GitHub Actions."
