@@ -49,6 +49,15 @@ jobs:
           path.write_text(source, encoding="utf-8")
           PY
           grep -n -E 'import java.util.Properties|keystoreProps' app/build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('gradle.properties')
+          lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+          lines = [line for line in lines if not line.strip().startswith('android.useAndroidX=')]
+          lines.append('android.useAndroidX=true')
+          path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+          PY
+          grep -n '^android.useAndroidX=' gradle.properties
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
